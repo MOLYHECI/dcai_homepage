@@ -21,7 +21,7 @@ const members = ref([]);
 const login = reactive({ username: '', password: '' });
 const registration = reactive({ name: '', preferred: '', requested_rank: 'intern', mentor_rank: '', mentor_username: '', school: '', department: '', password: '', confirm: '' });
 const identity = reactive({ name: '', preferred: '' });
-const profile = reactive({ school: '', department: '', internship: '', homepage: '', publications: '', mentor: false, operations: false });
+const profile = reactive({ email: '', school: '', department: '', internship: '', homepage: '', publications: '', mentor: false, operations: false });
 const profileMentor = ref(null);
 const password = reactive({ current: '', password: '', confirm: '' });
 const filters = reactive({ q: '', rank: '', role: '' });
@@ -151,9 +151,9 @@ const saveIdentity = () => submit(async () => {
   await go('/profile', true, true);
 });
 const saveProfile = () => submit(async () => {
-  const result = await api('/profile', 'PUT', profile);
+  const result = await api('/profile', 'PUT', admin.value ? { email: profile.email } : profile);
   notice.value = result.message;
-  await go(`/members/${result.member_id}`, false, true);
+  if (!admin.value) await go(`/members/${result.member_id}`, false, true);
 });
 const savePassword = () => submit(async () => {
   try { await api('/admin/password', 'PUT', password); }
@@ -200,7 +200,7 @@ onUnmounted(() => window.removeEventListener('popstate', browserBack));
       </a>
       <nav v-if="account" class="site-nav" aria-label="主导航">
         <a href="/" :aria-current="path === '/' ? 'page' : undefined" @click.prevent="go('/')">成员名录</a>
-        <a v-if="!admin" href="/profile" :aria-current="path === '/profile' ? 'page' : undefined" @click.prevent="go('/profile')">我的资料</a>
+        <a href="/profile" :aria-current="path === '/profile' ? 'page' : undefined" @click.prevent="go('/profile')">我的资料</a>
         <a href="/funding" :aria-current="fundingPage ? 'page' : undefined" @click.prevent="go('/funding')">API 经费</a>
         <a v-if="account.can_review" href="/approvals" :aria-current="path === '/approvals' ? 'page' : undefined" @click.prevent="go('/approvals')">审批中心</a>
         <a v-if="admin" href="/admin" :aria-current="path === '/admin' ? 'page' : undefined" @click.prevent="go('/admin')">管理后台</a>
@@ -292,16 +292,30 @@ onUnmounted(() => window.removeEventListener('popstate', browserBack));
       </dl></section><section class="panel"><h2>论文与发表</h2><ul v-if="details.papers.length" class="papers"><li v-for="([title, url], index) in details.papers" :key="index"><a v-if="link(url)" :href="link(url)" target="_blank" rel="noopener noreferrer">{{ title }}</a><span v-else>{{ title }}</span></li></ul><p v-else class="muted">暂未填写发表记录。</p></section></div>
     </template>
 
-    <template v-else-if="path === '/profile' && account?.kind === 'student'">
+    <template v-else-if="path === '/profile' && account">
+      <template v-if="admin">
+        <div class="page-heading"><h1>编辑我的资料</h1></div>
+        <form class="panel form-stack" @submit.prevent="saveProfile">
+          <label>邮箱（选填）<input v-model.trim="profile.email" type="email" autocomplete="email" maxlength="254"></label>
+          <p class="muted">仅自己可见，可用于接收站内事项的邮件通知。</p>
+          <button class="button" :disabled="saving">保存资料</button>
+        </form>
+      </template>
+      <template v-else>
       <div class="page-heading"><div class="eyebrow">MY PROFILE</div><h1>编辑我的资料</h1><p class="muted">资料仅对已登录的组内成员可见。</p></div>
       <form class="edit-form" @submit.prevent="saveProfile">
         <section class="panel form-stack"><h2>基本资料</h2>
           <dl class="identity-strip"><div><dt>组内显示</dt><dd>{{ account.name }}</dd></div><div><dt>登录 ID</dt><dd>{{ account.username }}</dd></div><div><dt>职级</dt><dd>{{ account.rank }}</dd></div><div><dt>导师</dt><dd>{{ mentorLabel(profileMentor) }}</dd></div></dl>
           <div class="form-grid"><label>学校<input v-model.trim="profile.school" maxlength="120"></label><label>学院<input v-model.trim="profile.department" maxlength="120"></label><label>实习地点<input v-model.trim="profile.internship" maxlength="120"></label><label>个人主页<input v-model.trim="profile.homepage" type="url" maxlength="500"></label></div>
         </section>
+        <section class="panel form-stack"><h2>联系邮箱</h2>
+          <label>邮箱（选填）<input v-model.trim="profile.email" type="email" autocomplete="email" maxlength="254"></label>
+          <p class="muted">仅自己可见，可用于接收站内事项的邮件通知。</p>
+        </section>
         <section class="panel form-stack"><h2>发表与组内职能</h2><label>论文与发表<textarea v-model.trim="profile.publications" rows="6" maxlength="5000" placeholder="论文标题 | https://example.com/paper"></textarea></label><p class="muted">每行一条，最多 25 条。</p><div class="checks"><label><input v-model="profile.mentor" type="checkbox"> Mentor</label><label><input v-model="profile.operations" type="checkbox"> 运维</label></div></section>
         <div class="actions"><button class="button" :disabled="saving">保存资料</button><a class="button secondary" :href="'/members/' + account.id" @click.prevent="go('/members/' + account.id)">查看我的资料</a></div>
       </form>
+      </template>
     </template>
 
     <template v-else-if="path === '/admin/password' && admin">

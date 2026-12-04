@@ -106,6 +106,26 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(applicant.get('/api/profile').status_code, 401)
         self.assertEqual(minor.get(f'/api/members/{member_id}').status_code, 200)
 
+    def test_profile_email_is_private_and_reuses_notification_address(self):
+        student = self.sign_in('daoshi')
+        admin = self.sign_in('zhangwentao')
+        self.assertEqual(self.create_client().get('/api/profile').status_code, 401)
+        with self.db:
+            self.db.execute('INSERT INTO funding_contacts VALUES (?, ?)', (4, 'prior@example.test'))
+        self.assertEqual(student.get('/api/profile').json()['email'], 'prior@example.test')
+        self.assertEqual(self.send(student, 'PUT', '/profile', {'school': '测试学院'}).status_code, 200)
+        self.assertEqual(student.get('/api/profile').json()['email'], 'prior@example.test')
+        self.assertEqual(self.send(student, 'PUT', '/profile', {'email': 'bad address'}).status_code, 400)
+        self.assertEqual(self.send(student, 'PUT', '/profile', {'email': ' new@example.test '}).status_code, 200)
+        self.assertEqual(student.get('/api/profile').json()['email'], 'new@example.test')
+        self.assertNotIn('email', admin.get('/api/members/4').json())
+        self.assertNotIn('new@example.test', admin.get('/api/members').text)
+        self.assertEqual(self.send(admin, 'PUT', '/profile', {'email': 'admin@example.test', 'id': 4}).status_code, 200)
+        self.assertEqual(admin.get('/api/profile').json(), {'email': 'admin@example.test'})
+        self.assertEqual(student.get('/api/profile').json()['email'], 'new@example.test')
+        self.assertEqual(self.send(student, 'PUT', '/profile', {'email': ''}).status_code, 200)
+        self.assertEqual(student.get('/api/profile').json()['email'], '')
+
     def test_legacy_session_csrf_and_concurrent_approval(self):
         token = 'legacy-demo-session'
         with self.db:

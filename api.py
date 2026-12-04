@@ -59,6 +59,7 @@ class Registration(Identity):
 
 
 class Profile(BaseModel):
+    email: str | None = Field(default=None, max_length=254)
     school: str = Field(default='', max_length=120)
     department: str = Field(default='', max_length=120)
     internship: str = Field(default='', max_length=120)
@@ -366,25 +367,41 @@ def create_app(instance_path=None, *, demo=None, frontend_path=None):
 
     @app.get('/api/profile')
     def profile(request: Request, connection=Depends(db)):
-        account = account_for(request, connection, kind='student')
-        return dict(**{field: account[field] for field in PROFILE_LIMITS}, mentor=bool(account['mentor']),
+        account = account_for(request, connection)
+        contact = connection.execute('SELECT email FROM funding_contacts WHERE account_id=?', (account['id'],)).fetchone()
+        email = contact['email'] if contact else ''
+        if account['kind'] == 'admin':
+            return dict(email=email)
+        return dict(**{field: account[field] for field in PROFILE_LIMITS}, email=email, mentor=bool(account['mentor']),
                     operations=bool(account['operations']), assigned_mentor=assigned_mentor(connection, account['mentor_id']))
 
     @app.put('/api/profile')
     def update_profile(data: Profile, request: Request, connection=Depends(db)):
-        account = account_for(request, connection, kind='student', fresh=True)
-        values = data.model_dump()
-        values.update({field: values[field].strip() for field in PROFILE_LIMITS})
-        error = validate_profile(values)
-        if error:
-            fail(400, error)
+        account = account_for(request, connection, fresh=True)
+        edit_fields = account['kind'] == 'student' and data.model_fields_set != {'email'}
+        values = data.model_dump(exclude={'email'})
+        if edit_fields:
+            values.update({field: values[field].strip() for field in PROFILE_LIMITS})
+            if error := validate_profile(values):
+                fail(400, error)
+        email = data.email.strip() if data.email is not None else None
+        if email and (email.count('@') != 1 or not all(email.split('@'))
+                      or any(char.isspace() or ord(char) < 33 or char in '<>,;' for char in email)):
+            fail(400, '请输入有效的邮箱地址。')
         with connection:
-            connection.execute(
-                'UPDATE accounts SET school=:school, department=:department, internship=:internship, '
-                'homepage=:homepage, publications=:publications, mentor=:mentor, operations=:operations, '
-                'updated_at=:timestamp WHERE id=:account_id',
-                dict(values, timestamp=now(), account_id=account['id']),
-            )
+            if edit_fields:
+                connection.execute(
+                    'UPDATE accounts SET school=:school, department=:department, internship=:internship, '
+                    'homepage=:homepage, publications=:publications, mentor=:mentor, operations=:operations, '
+                    'updated_at=:timestamp WHERE id=:account_id',
+                    dict(values, timestamp=now(), account_id=account['id']),
+                )
+            if email is not None:
+                connection.execute(
+                    'INSERT INTO funding_contacts (account_id,email) VALUES (?,?) '
+                    'ON CONFLICT(account_id) DO UPDATE SET email=excluded.email',
+                    (account['id'], email),
+                )
         return dict(message='资料已保存。', member_id=account['id'])
 
     @app.get('/api/approvals')

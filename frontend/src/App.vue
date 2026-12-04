@@ -4,6 +4,8 @@ import Funding from './Funding.vue';
 
 const ranks = ['senior', 'minor', 'intern'];
 const mentorRanks = { senior: ['admin'], minor: ['admin', 'senior'], intern: ['senior', 'minor'] };
+const minPasswordLength = 6;
+const maxPasswordLength = 128;
 const account = ref(null);
 const csrf = ref('');
 const demo = ref(false);
@@ -49,7 +51,11 @@ async function api(endpoint, method = 'GET', payload) {
     account.value = result.account;
     demo.value = result.demo;
   }
-  if (!response.ok) throw Object.assign(new Error(result.detail || '请求未完成，请稍后重试。'), { status: response.status });
+  if (!response.ok) {
+    const detail = result.detail;
+    throw Object.assign(new Error(detail?.message || detail || '请求未完成，请稍后重试。'),
+      { status: response.status, href: detail?.href });
+  }
   return result;
 }
 
@@ -223,7 +229,7 @@ onUnmounted(() => window.removeEventListener('popstate', browserBack));
           <h2>登录工作台</h2><p class="muted">学生用姓名拼音登录，组内显示中文姓名。</p>
           <form class="form-stack" @submit.prevent="signIn">
             <label>登录 ID<input v-model.trim="login.username" maxlength="126" autocomplete="username" required></label>
-            <label>密码<input v-model="login.password" type="password" maxlength="128" autocomplete="current-password" required></label>
+            <label>密码<input v-model="login.password" type="password" :maxlength="maxPasswordLength" autocomplete="current-password" required></label>
             <button class="button full" :disabled="saving">登录</button>
           </form>
         </template>
@@ -236,7 +242,10 @@ onUnmounted(() => window.removeEventListener('popstate', browserBack));
               <label>导师职级<select v-model="registration.mentor_rank" :disabled="registration.requested_rank === 'senior'" required><option value="">请选择</option><option v-for="rank in mentorRanks[registration.requested_rank]" :key="rank">{{ rank }}</option></select></label>
             </div>
             <label>导师登录 ID<input v-model.trim="registration.mentor_username" maxlength="126" placeholder="填写导师提供的登录 ID" required></label>
-            <div class="form-grid"><label>密码<input v-model="registration.password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>确认密码<input v-model="registration.confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label></div>
+            <div class="form-grid">
+              <label>密码<input v-model="registration.password" type="password" :minlength="minPasswordLength" :maxlength="maxPasswordLength" :placeholder="'至少 ' + minPasswordLength + ' 个字符'" autocomplete="new-password" required></label>
+              <label>确认密码<input v-model="registration.confirm" type="password" :minlength="minPasswordLength" :maxlength="maxPasswordLength" autocomplete="new-password" required></label>
+            </div>
             <details class="form-options">
               <summary>补充资料（选填）</summary>
               <label>姓名拼音<input v-model.trim="registration.preferred" maxlength="120" pattern="[A-Za-z]+" placeholder="留空则自动生成"></label>
@@ -298,7 +307,10 @@ onUnmounted(() => window.removeEventListener('popstate', browserBack));
     <template v-else-if="path === '/admin/password' && admin">
       <div class="page-heading"><h1>修改管理员密码</h1><p class="muted">更换密码后，现有管理员会话将全部退出。</p></div>
       <form class="panel password-panel form-stack" @submit.prevent="savePassword">
-        <label>当前密码<input v-model="password.current" type="password" autocomplete="current-password" required></label><label>新密码<input v-model="password.password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><label>确认新密码<input v-model="password.confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label><button class="button" :disabled="saving">保存新密码</button>
+        <label>当前密码<input v-model="password.current" type="password" :maxlength="maxPasswordLength" autocomplete="current-password" required></label>
+        <label>新密码<input v-model="password.password" type="password" :minlength="minPasswordLength" :maxlength="maxPasswordLength" :placeholder="'至少 ' + minPasswordLength + ' 个字符'" autocomplete="new-password" required></label>
+        <label>确认新密码<input v-model="password.confirm" type="password" :minlength="minPasswordLength" :maxlength="maxPasswordLength" autocomplete="new-password" required></label>
+        <button class="button" :disabled="saving">保存新密码</button>
       </form>
     </template>
 
@@ -326,7 +338,7 @@ onUnmounted(() => window.removeEventListener('popstate', browserBack));
         <div v-if="approvals.removals.length" class="approval-list"><article v-for="item in approvals.removals" :key="item.id" class="approval-card"><h3>{{ item.member.name }} <span :class="'tag rank-' + item.member.rank">{{ item.member.rank }}</span></h3><p>{{ item.reason }}</p><p class="muted">提交人：{{ item.requester || '原账号已移除' }}</p><div v-if="item.can_decide" class="actions"><button class="button compact" :disabled="saving" @click="reloadWith('/approvals/removals/' + item.id, 'POST', { decision: 'approved' }, 'removals')">通过</button><button class="quiet danger" :disabled="saving" @click="reloadWith('/approvals/removals/' + item.id, 'POST', { decision: 'rejected' }, 'removals')">拒绝</button></div><p v-else class="muted">等待其他审批人</p></article></div>
         <p v-else class="muted">暂无待审批的移出申请。</p>
       </section>
-      <section id="expenses" class="panel admin-section"><h2>经费审批</h2><p class="muted">在经费审批工作台中查看分配给自己的评审、老师裁决和人工发放。</p><a class="button secondary switch-row" href="/funding/tasks" @click.prevent="go('/funding/tasks')">进入经费审批</a></section>
+      <section id="expenses" class="panel admin-section"><h2>经费审批</h2><a class="button secondary switch-row" href="/funding?view=todo" @click.prevent="go('/funding?view=todo')">待我处理的经费申请</a><a v-if="admin" class="button secondary switch-row" href="/funding/settings" @click.prevent="go('/funding/settings')">经费规则与成员</a></section>
       <section v-if="path === '/admin'" id="accounts" class="panel admin-section">
         <h2>学生账号 <span class="tag">{{ members.length }}</span></h2>
         <div v-if="members.length" class="approval-list">

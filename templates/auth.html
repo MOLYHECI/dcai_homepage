@@ -52,11 +52,11 @@
       {% endif %}
       {% if mode == 'login' %}
       <label>登录 ID<input name="username" value="{{ username }}" maxlength="126" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="例如：zhangxiaoming" required></label>
-      <label>密码<input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
+      <label>密码<input name="password" type="password" maxlength="{{ password_max_length }}" autocomplete="current-password" required></label>
       {% elif mode != 'identity' %}
       <div class="form-grid auth-fields">
-        <label>密码<input name="password" type="password" maxlength="128" minlength="12" placeholder="至少 12 个字符" autocomplete="new-password" required></label>
-        <label>确认密码<input name="confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+        <label>密码<input name="password" type="password" maxlength="{{ password_max_length }}" minlength="{{ password_min_length }}" placeholder="至少 {{ password_min_length }} 个字符" autocomplete="new-password" required></label>
+        <label>确认密码<input name="confirm" type="password" minlength="{{ password_min_length }}" maxlength="{{ password_max_length }}" autocomplete="new-password" required></label>
       </div>
       {% endif %}
       <button class="button full" type="submit">{{ {'login': '登录', 'register': '提交注册申请', 'identity': '保存姓名并生成登录 ID'}[mode] }}</button>

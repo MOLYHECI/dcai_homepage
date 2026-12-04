@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 
 ADMIN_USERNAME = 'zhangwentao'
 ADMIN_PASSWORD_FILE = 'zhangwentao-initial-password.txt'
+PASSWORD_MIN_LENGTH = 6
+PASSWORD_MAX_LENGTH = 128
 SESSION_SECONDS = 12 * 60 * 60
 LOGIN_WINDOW = 15 * 60
 PROFILE_LIMITS = {'school': 120, 'department': 120, 'internship': 120, 'homepage': 500, 'publications': 5000}
@@ -143,7 +145,7 @@ def has_mentees(connection, member_id, new_rank=None):
 
 
 def accept_password(password):
-    return 12 <= len(password) <= 128
+    return PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH
 
 
 def change_password(connection, account_id, password_hash, *, previous=None):

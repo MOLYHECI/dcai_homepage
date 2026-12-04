@@ -9,6 +9,7 @@ from app import ADMIN_PASSWORD_FILE, ADMIN_USERNAME, create_app, database, now
 
 
 PASSWORD = 'a-test-password-only-42'
+MINIMUM_PASSWORD = '246810'
 FIRST_NAME = '组员甲'
 FIRST_ID = 'zuyuanjia'
 SECOND_NAME = '组员乙'
@@ -54,8 +55,9 @@ class WorkspaceTest(unittest.TestCase):
         client = self.app.test_client()
         fields.setdefault('mentor_username', 'ceshidaoshi')
         fields.setdefault('mentor_rank', 'senior')
-        response = self.post(client, '/register', dict(fields, preferred=preferred, name=name,
-                                                       password=PASSWORD, confirm=PASSWORD))
+        fields.setdefault('password', PASSWORD)
+        fields.setdefault('confirm', fields['password'])
+        response = self.post(client, '/register', dict(fields, preferred=preferred, name=name))
         return client, response
 
     def review(self, admin, member_id, decision):
@@ -85,18 +87,21 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(self.runner.invoke(args=['provision-admin']).exit_code, 0)
         self.assertEqual(self.initial_password.read_text().strip(), self.admin_secret)
         self.assertEqual(anonymous.get('/admin/activate').status_code, 404)
-        self.assertNotIn('name="code"', anonymous.get('/register').get_data(as_text=True))
+        form = anonymous.get('/register').get_data(as_text=True)
+        self.assertNotIn('name="code"', form)
+        self.assertIn('minlength="6"', form)
+        self.assertEqual(self.register(password=MINIMUM_PASSWORD[:-1])[1].status_code, 400)
         self.assertEqual(self.register('English name')[1].status_code, 400)
         self.assertEqual(self.register(FIRST_NAME, 'unrelated')[1].status_code, 400)
         self.assertEqual(self.register(school='甲' * 121)[1].status_code, 400)
         student, signup = self.register(school='测试大学', department='计算机学院', kind='admin',
-                                        active='1', registration_status='approved')
+                                        active='1', registration_status='approved', password=MINIMUM_PASSWORD)
         self.assertEqual(signup.status_code, 303)
         self.assertEqual(signup.location, '/login')
         self.assertIn(FIRST_ID, student.get('/login').get_data(as_text=True))
         self.assertEqual(student.get('/profile').location, '/login')
         self.assertEqual(self.login(student, FIRST_ID, 'incorrect-test-password').status_code, 401)
-        waiting = self.login(student, FIRST_ID)
+        waiting = self.login(student, FIRST_ID, MINIMUM_PASSWORD)
         self.assertEqual(waiting.status_code, 403)
         self.assertIn('等待审批', waiting.get_data(as_text=True))
         self.assertNotIn(FIRST_NAME, admin.get('/').get_data(as_text=True))
@@ -108,7 +113,7 @@ class WorkspaceTest(unittest.TestCase):
         self.assertEqual(self.post(admin, '/admin/members/2/status', {'active': '1'}, form='/admin').status_code, 404)
         self.assertEqual(admin.post('/admin/applications/2/review', data={'decision': 'approved'}).status_code, 400)
         self.assertEqual(self.review(admin, 2, 'approved').status_code, 303)
-        self.assertEqual(self.login(student, FIRST_ID).location, '/')
+        self.assertEqual(self.login(student, FIRST_ID, MINIMUM_PASSWORD).location, '/')
         self.assertIn('测试大学', student.get('/profile').get_data(as_text=True))
         self.assertEqual(student.get('/admin').status_code, 403)
         self.assertEqual(student.get('/admin/password').status_code, 403)
@@ -377,17 +382,24 @@ class WorkspaceTest(unittest.TestCase):
         admin = self.provision_admin()
         other_session = self.app.test_client()
         self.assertEqual(self.login(other_session, ADMIN_USERNAME, self.admin_secret).location, '/admin')
-        fields = {'password': PASSWORD, 'confirm': PASSWORD, 'current': 'not-the-old-password'}
-        self.assertEqual(self.post(admin, '/admin/password', fields).status_code, 400)
+        self.assertIn('minlength="6"', admin.get('/admin/password').get_data(as_text=True))
+        fields = {'password': MINIMUM_PASSWORD, 'confirm': MINIMUM_PASSWORD, 'current': self.admin_secret}
+        too_short = MINIMUM_PASSWORD[:-1]
+        self.assertEqual(self.post(admin, '/admin/password', dict(fields, password=too_short, confirm=too_short)).status_code, 400)
+        self.assertEqual(self.post(admin, '/admin/password', dict(fields, current='not-the-old-password')).status_code, 400)
         self.assertTrue(self.initial_password.exists())
-        self.assertEqual(self.post(admin, '/admin/password', dict(fields, current=self.admin_secret)).location, '/login')
+        self.assertEqual(self.post(admin, '/admin/password', fields).location, '/login')
         for client in (admin, other_session):
             self.assertEqual(client.get('/admin').location, '/login')
         self.assertFalse(self.initial_password.exists())
         self.assertEqual(self.runner.invoke(args=['provision-admin']).exit_code, 0)
         self.assertFalse(self.initial_password.exists())
         self.assertEqual(self.login(self.app.test_client(), ADMIN_USERNAME, self.admin_secret).status_code, 401)
-        self.assertEqual(self.login(self.app.test_client(), ADMIN_USERNAME).location, '/admin')
+        self.assertEqual(self.login(self.app.test_client(), ADMIN_USERNAME, MINIMUM_PASSWORD).location, '/admin')
+        cli_password = '135790'
+        reset = self.runner.invoke(args=['reset-admin-password'], input=f'{cli_password}\n{cli_password}\n')
+        self.assertEqual(reset.exit_code, 0, reset.output)
+        self.assertEqual(self.login(self.app.test_client(), ADMIN_USERNAME, cli_password).location, '/admin')
 
 
 if __name__ == '__main__':

@@ -13,6 +13,7 @@ from workspace_store import connect, digest, init_database, now
 
 
 TEST_PASSWORD = 'a-test-password-only-42'
+MINIMUM_PASSWORD = '246810'
 
 
 class ApiTest(unittest.TestCase):
@@ -48,9 +49,9 @@ class ApiTest(unittest.TestCase):
         csrf = client.get('/api/session').json()['csrf']
         return client.request(method, '/api' + path, json=payload or {}, headers={'X-CSRF-Token': csrf})
 
-    def sign_in(self, username, client=None):
+    def sign_in(self, username, client=None, *, password=TEST_PASSWORD):
         client = client or self.create_client()
-        response = self.send(client, 'POST', '/login', {'username': username, 'password': TEST_PASSWORD})
+        response = self.send(client, 'POST', '/login', {'username': username, 'password': password})
         self.assertEqual(response.status_code, 200, response.text)
         return client
 
@@ -62,11 +63,15 @@ class ApiTest(unittest.TestCase):
     def test_admission_routing_profiles_and_removal(self):
         self.assertEqual(self.stack.get('/api/members').status_code, 401)
         self.assertEqual(self.register(mentor_rank='senior').status_code, 400)
-        response = self.register()
+        too_short = MINIMUM_PASSWORD[:-1]
+        rejected = self.register(password=too_short, confirm=too_short)
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn('6–128', rejected.json()['detail'])
+        response = self.register(password=MINIMUM_PASSWORD, confirm=MINIMUM_PASSWORD)
         self.assertEqual(response.status_code, 201, response.text)
         username = response.json()['username']
         applicant = self.create_client()
-        self.assertEqual(self.send(applicant, 'POST', '/login', {'username': username, 'password': TEST_PASSWORD}).status_code, 403)
+        self.assertEqual(self.send(applicant, 'POST', '/login', {'username': username, 'password': MINIMUM_PASSWORD}).status_code, 403)
         senior = self.sign_in('xiansheng')
         other = self.sign_in('jiesheng')
         admin = self.sign_in('zhangwentao')
@@ -80,7 +85,7 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.send(other, 'POST', approve, {'decision': 'approved'}).status_code, 403)
         self.assertEqual(self.send(senior, 'POST', approve, {'decision': 'approved', 'rank': 'senior', 'mentor_id': 1}).status_code, 200)
         self.assertEqual(self.send(admin, 'POST', approve, {'decision': 'approved'}).status_code, 409)
-        self.sign_in(username, applicant)
+        self.sign_in(username, applicant, password=MINIMUM_PASSWORD)
         self.assertEqual(applicant.get('/api/session').json()['account']['rank'], 'intern')
         update = self.send(applicant, 'PUT', '/profile', {'school': '演示院校', 'publications': '测试论文 | https://example.org'})
         self.assertEqual(update.status_code, 200, update.text)
@@ -122,10 +127,13 @@ class ApiTest(unittest.TestCase):
     def test_password_rotation_and_frontend_assets(self):
         admin = self.sign_in('zhangwentao')
         other = self.sign_in('zhangwentao')
-        self.assertEqual(self.send(admin, 'PUT', '/admin/password', {
-            'current': TEST_PASSWORD, 'password': TEST_PASSWORD + '-new', 'confirm': TEST_PASSWORD + '-new',
-        }).status_code, 200)
+        fields = {'current': TEST_PASSWORD, 'password': MINIMUM_PASSWORD, 'confirm': MINIMUM_PASSWORD}
+        too_short = MINIMUM_PASSWORD[:-1]
+        self.assertEqual(self.send(admin, 'PUT', '/admin/password', dict(fields, password=too_short, confirm=too_short)).status_code, 400)
+        self.assertEqual(self.send(admin, 'PUT', '/admin/password', dict(fields, confirm='246811')).status_code, 400)
+        self.assertEqual(self.send(admin, 'PUT', '/admin/password', fields).status_code, 200)
         self.assertIsNone(other.get('/api/session').json()['account'])
+        self.sign_in('zhangwentao', password=MINIMUM_PASSWORD)
         page = self.stack.get('/register')
         self.assertEqual(page.status_code, 200)
         self.assertIn('<div id="app"></div>', page.text)

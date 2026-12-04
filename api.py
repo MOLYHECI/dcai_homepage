@@ -19,7 +19,8 @@ from funding_routes import register_funding
 from identity import LEGACY_ID, NAME_LIMIT, PINYIN_ID, available_id, identity_base, normalize_name
 from workspace_store import (
     ADMIN_PASSWORD_FILE, ADMIN_USERNAME, DEFAULT_RANK, DIRECTORY_FIELDS, LOGIN_WINDOW, MENTOR_RANKS,
-    PROFILE_LIMITS, SESSION_SECONDS, STUDENT_RANKS, accept_password, application_scope, can_manage_member,
+    PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PROFILE_LIMITS, SESSION_SECONDS, STUDENT_RANKS,
+    accept_password, application_scope, can_manage_member,
     can_review, change_password, connect, digest, has_mentees, init_database, member_mentor, mentor_error,
     mentor_name, mentor_rank, mentor_records, now, secret_key, split_publications, valid_mentor, validate_profile,
 )
@@ -32,7 +33,7 @@ AccountId = Annotated[int, Field(ge=0, le=9223372036854775807)]
 
 class Login(BaseModel):
     username: str = Field(max_length=126)
-    password: str = Field(max_length=128)
+    password: str = Field(max_length=PASSWORD_MAX_LENGTH)
 
 
 class Identity(BaseModel):
@@ -53,8 +54,8 @@ class Registration(Identity):
     mentor_rank: Literal['admin', 'minor', 'senior']
     school: str = Field(default='', max_length=120)
     department: str = Field(default='', max_length=120)
-    password: str = Field(max_length=128)
-    confirm: str = Field(max_length=128)
+    password: str = Field(max_length=PASSWORD_MAX_LENGTH)
+    confirm: str = Field(max_length=PASSWORD_MAX_LENGTH)
 
 
 class Profile(BaseModel):
@@ -88,9 +89,9 @@ class RemovalReview(BaseModel):
 
 
 class Password(BaseModel):
-    current: str = Field(max_length=128)
-    password: str = Field(max_length=128)
-    confirm: str = Field(max_length=128)
+    current: str = Field(max_length=PASSWORD_MAX_LENGTH)
+    password: str = Field(max_length=PASSWORD_MAX_LENGTH)
+    confirm: str = Field(max_length=PASSWORD_MAX_LENGTH)
 
 
 def fail(status, message='当前账号没有访问权限。'):
@@ -98,8 +99,10 @@ def fail(status, message='当前账号没有访问权限。'):
 
 
 def password_pair(password, confirm):
-    if not accept_password(password) or password != confirm:
-        fail(400, '请输入 12–128 个字符的密码，两次输入必须一致。')
+    if not accept_password(password):
+        fail(400, f'密码长度须为 {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} 个字符。')
+    if password != confirm:
+        fail(400, '两次输入的密码不一致。')
 
 
 def bucket_name(address, username, scope):

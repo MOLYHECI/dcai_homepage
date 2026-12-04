@@ -17,6 +17,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from identity import LEGACY_ID, NAME_LIMIT, PINYIN_ID, available_id, identity_base, normalize_name
+from workspace_store import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, accept_password
 
 
 ADMIN_USERNAME = 'zhangwentao'
@@ -193,10 +194,6 @@ def has_mentees(connection, member_id, new_rank=None):
     return any(new_rank not in MENTOR_RANKS[mentee['student_rank']] for mentee in mentees)
 
 
-def accept_password(password):
-    return 12 <= len(password) <= 128
-
-
 def start_session(account_id, password_hash):
     token = secrets.token_urlsafe(32)
     connection = database()
@@ -304,6 +301,7 @@ def create_app(test_config=None):
     instance = Path(os.environ.get('OPENDCAI_INSTANCE', Path(__file__).resolve().parent / 'instance')).resolve()
     student_preview = os.environ.get('OPENDCAI_STUDENT_PREVIEW') == '1'
     app = Flask(__name__, instance_path=str(instance))
+    app.jinja_env.globals.update(password_min_length=PASSWORD_MIN_LENGTH, password_max_length=PASSWORD_MAX_LENGTH)
     app.config.from_mapping(
         DATABASE=instance / 'workspace.sqlite3',
         MAX_CONTENT_LENGTH=32 * 1024,
@@ -423,7 +421,7 @@ def create_app(test_config=None):
     def reset_admin_password():
         password = click.prompt('New administrator password', hide_input=True, confirmation_prompt=True)
         if not accept_password(password):
-            raise click.ClickException('Password must contain 12–128 characters.')
+            raise click.ClickException(f'Password must contain {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} characters.')
         connection = database()
         with connection:
             account = connection.execute("SELECT id FROM accounts WHERE username = ? AND kind = 'admin'", (ADMIN_USERNAME,)).fetchone()
@@ -481,7 +479,7 @@ def create_app(test_config=None):
         if any(len(values[field]) > PROFILE_LIMITS[field] for field in ('school', 'department')):
             error = error or '学校和学院各不能超过 120 个字符。'
         elif not accept_password(password):
-            error = error or '密码长度须为 12–128 个字符。'
+            error = error or f'密码长度须为 {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} 个字符。'
         elif request.form.get('confirm') != password:
             error = error or '两次输入的密码不一致。'
         elif rank not in STUDENT_RANKS:
@@ -657,8 +655,11 @@ def create_app(test_config=None):
         password = request.form.get('password', '')
         current = request.form.get('current', '')
         previous_hash = g.account['password_hash']
-        if not accept_password(password) or request.form.get('confirm') != password:
-            return render_template('admin_password.html', error='请输入 12–128 个字符的新密码，并确认两次输入一致。'), 400
+        if not accept_password(password):
+            return render_template('admin_password.html',
+                                   error=f'新密码长度须为 {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} 个字符。'), 400
+        if request.form.get('confirm') != password:
+            return render_template('admin_password.html', error='两次输入的新密码不一致。'), 400
         if password == current:
             return render_template('admin_password.html', error='新密码不能与当前密码相同。'), 400
         if not allow_attempt(ADMIN_USERNAME, 'password'):

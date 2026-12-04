@@ -221,6 +221,7 @@ def register_funding(app, db, account_for):
         relationships = connection.execute('SELECT student_id, leader_id FROM funding_leaders ORDER BY student_id').fetchall()
         return dict(rules=rules, budget=dict(reserved=reserved, committed=committed, available=rules['budget'] - reserved - committed if rules else None),
                     currency=rules['currency'] if rules else fund.DEFAULT_CURRENCY,
+                    defaults=dict(review_days=fund.REVIEW_DAYS, revision_days=fund.REVISION_DAYS),
                     relationships=[dict(row) for row in relationships],
                     versions=[dict(id=row['id'], created_at=row['created_at'], payload=fund.rules(connection, row['id'])) for row in connection.execute(
                         'SELECT id, created_at FROM funding_rules ORDER BY id DESC LIMIT 20').fetchall()],

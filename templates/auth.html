@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% set titles = {'login': '登录', 'register': '学生注册', 'identity': '补充中文姓名'} %}
+{% block title %}{{ titles[mode] }}{% endblock %}
+{% block main_class %}auth-layout{% endblock %}
+{% block content %}
+<div class="auth-grid">
+  <section class="auth-intro" aria-labelledby="intro-title">
+    <div class="intro-copy">
+      <div class="eyebrow">OPENDCAI / LAB WORKSPACE</div>
+      <h1 id="intro-title">课题组工作台</h1>
+      <p>查看组内成员的研究与发表，找到 Mentor 或运维同学。</p>
+    </div>
+    <span class="scope on-dark"><span></span> 资料仅对组内成员开放</span>
+  </section>
+  <section class="auth-panel" aria-labelledby="auth-title">
+    {% if mode in ('login', 'register') %}
+    <nav class="auth-tabs" aria-label="账号入口">
+      <a href="{{ url_for('login') }}" {% if mode == 'login' %}aria-current="page"{% endif %}>登录</a>
+      <a href="{{ url_for('register') }}" {% if mode == 'register' %}aria-current="page"{% endif %}>学生注册</a>
+    </nav>
+    {% endif %}
+    <h2 id="auth-title">{{ '登录工作台' if mode == 'login' else titles[mode] }}</h2>
+    {% if mode == 'login' %}
+    <p class="muted">学生用姓名拼音登录，组内只显示中文姓名。</p>
+    {% elif mode == 'register' %}
+    <p class="muted">填写职级和导师后提交申请，审批通过即可登录。</p>
+    {% else %}
+    <p class="muted">已有资料和密码不变。保存后，下次请改用新的拼音 ID 登录。</p>
+    {% endif %}
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <form class="form-stack" method="post">
+      {{ csrf_field() }}
+      {% if mode in ('register', 'identity') %}
+      <div class="form-grid auth-fields">
+        <label>中文姓名<input name="name" value="{{ name or '' }}" maxlength="{{ name_limit }}" autocomplete="name" placeholder="例如：张小明" required></label>
+        <label>姓名拼音（选填）<input name="preferred" value="{{ preferred or '' }}" maxlength="120" pattern="[A-Za-z]+" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="pinyin-help" placeholder="zhangxiaoming"></label>
+      </div>
+      <p class="field-hint auth-field-hint" id="pinyin-help">留空自动生成。多音字可手填不带声调、空格的全拼；同拼音自动加数字。</p>
+      {% endif %}
+      {% if mode == 'register' %}
+      <div class="form-grid auth-fields">
+        <label>申请职级<select name="requested_rank" required>{% for rank in student_ranks|reverse %}<option value="{{ rank }}" {% if rank == requested_rank %}selected{% endif %}>{{ rank }}</option>{% endfor %}</select></label>
+        <label>导师职级<select name="mentor_rank" required><option value="">请选择</option>{% for option in ('admin', 'senior', 'minor') %}<option value="{{ option }}" data-allowed="{% for rank in student_ranks if option in mentor_ranks[rank] %}{{ rank }}{% if not loop.last %} {% endif %}{% endfor %}" {% if option == declared_mentor_rank %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+        <label>导师登录 ID<input name="mentor_username" value="{{ mentor_username or '' }}" maxlength="126" placeholder="请输入导师提供的拼音 ID" aria-describedby="mentor-help" autocapitalize="none" spellcheck="false" required></label>
+      </div>
+      <p class="field-hint auth-field-hint" id="mentor-help">{% for rank in student_ranks|reverse %}{{ rank }}：{{ mentor_ranks[rank]|join(' 或 ') }}{{ '；' if not loop.last else '。' }}{% endfor %} 请向导师确认登录 ID。</p>
+      <div class="form-grid auth-fields">
+        <label>学校（选填）<input name="school" value="{{ school or '' }}" maxlength="120" autocomplete="organization"></label>
+        <label>学院（选填）<input name="department" value="{{ department or '' }}" maxlength="120"></label>
+      </div>
+      <p class="field-hint auth-field-hint">建议填写学校和学院，方便管理员核对身份。</p>
+      {% endif %}
+      {% if mode == 'login' %}
+      <label>登录 ID<input name="username" value="{{ username }}" maxlength="126" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="例如：zhangxiaoming" required></label>
+      <label>密码<input name="password" type="password" maxlength="128" autocomplete="current-password" required></label>
+      {% elif mode != 'identity' %}
+      <div class="form-grid auth-fields">
+        <label>密码<input name="password" type="password" maxlength="128" minlength="12" placeholder="至少 12 个字符" autocomplete="new-password" required></label>
+        <label>确认密码<input name="confirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+      </div>
+      {% endif %}
+      <button class="button full" type="submit">{{ {'login': '登录', 'register': '提交注册申请', 'identity': '保存姓名并生成登录 ID'}[mode] }}</button>
+    </form>
+    {% if mode == 'register' %}<script defer src="{{ url_for('static', filename='mentor-select.js') }}"></script>{% endif %}
+    {% if mode == 'login' %}
+    <div class="auth-help">{% if not config.STUDENT_PREVIEW %}<p>管理员直接使用 {{ admin_username }} 登录，进入管理后台。</p>{% endif %}<p>旧学生账号可先用原 ID 登录，再补填中文姓名。</p></div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

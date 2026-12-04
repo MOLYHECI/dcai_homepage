@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% from 'base.html' import csrf_field %}
+{% from 'approval_macros.html' import rank_options, mentor_options %}
+{% block title %}管理后台{% endblock %}
+{% block main_class %}admin-layout{% endblock %}
+{% block content %}
+<div class="page-heading admin-heading"><div><div class="eyebrow">OPENDCAI / ADMINISTRATION</div><h1>管理后台</h1><p class="muted">审批学生注册申请，管理组内成员的访问权限。</p></div><nav class="admin-nav" aria-label="后台导航"><a href="#applications">注册审批</a><a href="{{ url_for('approvals', _anchor='removals') }}">移出审批</a><a href="#accounts">学生账号</a><a href="{{ url_for('admin_password') }}">修改密码</a></nav></div>
+{% include 'entry_approvals.html' %}
+<section class="panel admin-section" id="accounts" aria-labelledby="accounts-title">
+  <h2 id="accounts-title">学生账号 <span class="tag">{{ members|length }}</span></h2><p class="muted">等级和导师一起保存。已有账号没有导师的，可在这里补填；停用导师前请先为相关学生更换导师。</p>
+  {% if members %}
+  <div class="table-scroll"><table><caption class="sr-only">学生账号</caption><thead><tr><th scope="col">中文姓名</th><th scope="col">登录 ID</th><th scope="col">学校</th><th scope="col">等级与导师</th><th scope="col">状态</th><th scope="col">操作</th></tr></thead><tbody>
+    {% for member in members %}
+    <tr><td><a href="{{ url_for('member_detail', member_id=member.id) }}">{{ member.name if member.pinyin_ready else '待补中文名' }}</a></td><td class="muted">{{ member.username }}</td><td>{{ member.school or '—' }}</td>
+      <td><form class="review-actions rank-actions" method="post" action="{{ url_for('member_rank', member_id=member.id) }}">{{ csrf_field() }}<select name="rank" aria-label="{{ member.username }} 的成员等级">{{ rank_options(member.student_rank) }}</select><select name="mentor_id" aria-label="{{ member.username }} 的导师" required>{{ mentor_options(mentors, member.mentor_id, member.id) }}</select><button class="quiet" type="submit" aria-label="保存 {{ member.username }} 的等级和导师">保存</button></form></td>
+      <td><span class="tag {{ 'mentor' if member.active else '' }}">{{ '正常' if member.active else '已停用' }}</span></td>
+      <td>{% if member.active %}<a class="quiet danger" href="{{ url_for('approvals', _anchor='removals') }}">移出审批</a>{% else %}<form method="post" action="{{ url_for('member_status', member_id=member.id) }}">{{ csrf_field() }}<input type="hidden" name="active" value="1"><button class="quiet" type="submit" aria-label="恢复 {{ member.name }}">恢复</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">暂无学生账号。</p>{% endif %}
+</section>
+<script defer src="{{ url_for('static', filename='mentor-select.js') }}"></script>
+{% endblock %}

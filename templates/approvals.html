@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% from 'base.html' import csrf_field, rank_badge %}
+{% block title %}审批中心{% endblock %}
+{% block main_class %}admin-layout{% endblock %}
+{% block content %}
+<div class="page-heading admin-heading"><div><div class="eyebrow">OPENDCAI / APPROVALS</div><h1>审批中心</h1><p class="muted">处理入组申请和成员移出申请。</p></div><nav class="admin-nav" aria-label="审批导航"><a href="#applications">入组</a><a href="#removals">移出</a><a href="#expenses">经费</a></nav></div>
+{% include 'entry_approvals.html' %}
+<section class="panel admin-section" id="removals" aria-labelledby="removals-title">
+  <h2 id="removals-title">成员移出 <span class="tag">{{ removals|length }}</span></h2>
+  <p class="muted">移出通过后停用账号、结束登录会话，并保留资料。senior 只能提交和审批自己指导链内的 minor 或 intern，且不能审批自己提交的申请。</p>
+  {% if removal_candidates %}
+    <form class="filters" method="post" action="{{ url_for('request_removal') }}">{{ csrf_field() }}
+      <label>拟移出成员<select name="member_id" required><option value="">请选择</option>{% for member in removal_candidates %}<option value="{{ member.id }}">{{ mentor_name(member) }} · {{ member.student_rank }}</option>{% endfor %}</select></label>
+      <label class="grow">移出理由<input name="reason" maxlength="500" required></label>
+      <button class="button secondary" type="submit">提交移出申请</button>
+    </form>
+  {% endif %}
+  {% if removals %}
+    <div class="table-scroll"><table><caption class="sr-only">待审批的移出申请</caption><thead><tr><th scope="col">成员</th><th scope="col">理由</th><th scope="col">提交人</th><th scope="col">操作</th></tr></thead><tbody>
+    {% for item in removals %}
+      <tr><td>{{ mentor_name(item.member) }} {{ rank_badge(item.member.student_rank) }}</td><td>{{ item.reason }}</td><td>{{ admin_username if item.requester_kind == 'admin' else item.requester_name or '原账号已移除' }}</td>
+      <td>{% if item.requested_by != g.account.id or g.account.kind == 'admin' %}<form class="review-actions" method="post" action="{{ url_for('review_removal', request_id=item.id) }}">{{ csrf_field() }}<button class="button secondary compact" name="decision" value="approved" type="submit">通过</button><button class="quiet danger" name="decision" value="rejected" type="submit">拒绝</button></form>{% else %}<span class="muted">等待其他审批人</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table></div>
+  {% else %}<p class="muted">暂无待审批的移出申请。</p>{% endif %}
+</section>
+<section class="panel admin-section" id="expenses" aria-labelledby="expenses-title"><h2 id="expenses-title">经费审批 <span class="tag">尚未启用</span></h2><p class="muted">经费规则确定后再开放申请和审批。</p></section>
+<script defer src="{{ url_for('static', filename='mentor-select.js') }}"></script>
+{% endblock %}

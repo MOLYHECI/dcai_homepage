@@ -1,0 +1,17 @@
+[Unit]
+Description=OpenDCAI test workspace consistent backup
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/data/workspace/Mengzimo/http-test/api-release
+Environment=PYTHONDONTWRITEBYTECODE=1 OPENDCAI_INSTANCE=/data/workspace/Mengzimo/http-test/instance
+ExecStart=/data/workspace/Mengzimo/http-test/api-release/.venv/bin/python -m funding_backup
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=/data/workspace/Mengzimo/instance
+ReadWritePaths=/data/workspace/Mengzimo/http-test/instance
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0077

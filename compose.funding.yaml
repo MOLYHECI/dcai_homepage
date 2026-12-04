@@ -1,0 +1,36 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.funding
+    image: opendcai-funding:local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18654:8000"
+    user: "${OPENDCAI_UID:-1000}:${OPENDCAI_GID:-1000}"
+    env_file:
+      - path: ./funding.env
+        required: false
+    environment:
+      OPENDCAI_HOSTS: "${OPENDCAI_HOSTS:-127.0.0.1,localhost}"
+      OPENDCAI_HTTPS: "${OPENDCAI_HTTPS:-0}"
+    volumes:
+      - ./instance:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/session',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  worker:
+    image: opendcai-funding:local
+    user: "${OPENDCAI_UID:-1000}:${OPENDCAI_GID:-1000}"
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    env_file:
+      - path: ./funding.env
+        required: false
+    volumes:
+      - ./instance:/data
+    command: ["sh", "-c", "while :; do python -m funding_worker; sleep 60; done"]

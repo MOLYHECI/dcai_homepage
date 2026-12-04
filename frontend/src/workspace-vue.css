@@ -1,0 +1,32 @@
+.nav-brand { margin-right: auto; }
+.switch-row { margin-top: .75rem; }
+.action-panel { margin-block: .9rem; }
+.approval-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: .8rem; margin-top: 1rem; }
+.approval-card { border: 1px solid var(--line); border-radius: .6rem; padding: .85rem; min-width: 0; overflow-wrap: anywhere; }
+.approval-card h3 { margin-bottom: .35rem; }
+.approval-card .actions { margin-top: .75rem; }
+.approval-card .form-grid { gap: .6rem; margin-top: .65rem; }
+.form-footer { margin-top: 1rem; }
+.nav-user-rank { display: inline-block; }
+button:disabled { opacity: .65; cursor: wait; }
+.funding-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); gap: .8rem; margin-block: 1rem; }
+.funding-chart { margin-block: 1rem; }
+.funding-chart h3 { margin-bottom: .35rem; }
+.funding-bar { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(3rem, 2fr) minmax(5rem, auto); gap: .6rem; align-items: center; margin-block: .45rem; }
+.funding-bar meter { width: 100%; }
+.funding-more { margin-block: .8rem; }
+.funding-check { display: flex; align-items: center; gap: .45rem; align-self: center; }
+.funding-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.funding-editor { max-width: 43rem; }
+.funding-editor h2 { scroll-margin-top: 2rem; }
+.funding-editor h2:focus { outline: none; }
+.funding-more summary, .form-options summary { cursor: pointer; }
+.funding-more[open] > summary, .form-options > * + * { margin-bottom: .65rem; }
+.participant-list { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; padding: 0; margin: .6rem 0 0; }
+.participant-list li { display: inline-flex; align-items: center; gap: .25rem; border: 1px solid var(--line); border-radius: 2rem; padding-left: .7rem; }
+.participant-list button { padding: .2rem .55rem; }
+.project-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: .3rem; }
+@media (max-width: 43rem) {
+  .site-nav { overflow-x: auto; }
+  .approval-card .form-grid { grid-template-columns: 1fr; }
+}

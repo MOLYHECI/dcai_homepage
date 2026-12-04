@@ -1,0 +1,11 @@
+{% macro rank_options(selected) %}
+  {% for rank in student_ranks %}<option value="{{ rank }}" {% if rank == selected %}selected{% endif %}>{{ rank }}</option>{% endfor %}
+{% endmacro %}
+{% macro mentor_options(mentors, selected, member_id) %}
+  <option value="" {% if selected not in mentors|map(attribute='id')|list %}selected{% endif %}>{{ '原导师已不可用' if selected and selected not in mentors|map(attribute='id')|list else '请选择导师' }}</option>
+  {% for mentor in mentors if mentor.id != member_id %}
+    {% set allowed = [] %}
+    {% for rank, ranks in mentor_ranks.items() if mentor_rank(mentor) in ranks %}{% set ignored = allowed.append(rank) %}{% endfor %}
+    <option value="{{ mentor.id }}" data-allowed="{{ allowed|join(' ') }}" {% if mentor.id == selected %}selected{% endif %}>{{ mentor_name(mentor) }} · {{ mentor_rank(mentor) }}{% if mentor.kind == 'student' %} · {{ mentor.username }}{% endif %}</option>
+  {% endfor %}
+{% endmacro %}

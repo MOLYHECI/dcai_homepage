@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from 'base.html' import csrf_field, rank_badge %}
+{% block title %}编辑我的资料{% endblock %}
+{% block content %}
+<div class="page-heading"><div class="eyebrow">MY PROFILE</div><h1>编辑我的资料</h1><p class="muted">资料仅对登录的组内成员可见。以下资料项均可留空。</p></div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="edit-form">
+  {{ csrf_field() }}
+  <section class="panel form-stack" aria-labelledby="basic"><h2 id="basic">基本资料</h2>
+    <dl class="identity-strip"><div><dt>组内显示</dt><dd>{{ g.account.name }}</dd></div><div><dt>登录 ID（不展示给组员）</dt><dd><code>{{ g.account.username }}</code></dd></div><div><dt>成员等级（由管理员设置）</dt><dd>{{ rank_badge(g.account.student_rank) }}</dd></div><div><dt>导师（由管理员设置）</dt><dd>{% if assigned_mentor %}{{ mentor_name(assigned_mentor) }} · {{ mentor_rank(assigned_mentor) }}{% else %}待管理员补填{% endif %}</dd></div></dl>
+    <div class="form-grid">
+      <label>学校<input name="school" value="{{ profile.school }}" maxlength="120"></label>
+      <label>学院<input name="department" value="{{ profile.department }}" maxlength="120"></label>
+      <label>实习地点<input name="internship" value="{{ profile.internship }}" maxlength="120" placeholder="机构、公司或城市（如有）"></label>
+    </div>
+    <label>个人主页<input type="url" name="homepage" value="{{ profile.homepage }}" maxlength="500" placeholder="https://example.com"></label>
+  </section>
+  <section class="panel form-stack" aria-labelledby="work"><h2 id="work">发表与组内职能</h2>
+    <label>论文与发表<textarea name="publications" rows="6" maxlength="5000" aria-describedby="publication-help" placeholder="论文标题 | https://example.com/paper">{{ profile.publications }}</textarea></label>
+    <p class="field-hint" id="publication-help">每行一条，最多 25 条。可只写标题，或用「标题 | 链接」添加链接。</p>
+    <fieldset><legend>组内职能</legend><div class="checks">
+      <label><input type="checkbox" name="mentor" {% if profile.mentor %}checked{% endif %}> Mentor</label>
+      <label><input type="checkbox" name="operations" {% if profile.operations %}checked{% endif %}> 运维</label>
+    </div><p class="field-hint">按实际情况选择，可多选。职能标签不授予管理权限。</p></fieldset>
+  </section>
+  <div class="actions"><button class="button" type="submit">保存资料</button><a class="button secondary" href="{{ url_for('member_detail', member_id=g.account.id) }}">查看我的资料</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% macro csrf_field() %}<input type="hidden" name="csrf" value="{{ csrf() }}">{% endmacro %}
+{% macro rank_badge(rank) %}<span class="tag rank-{{ rank }}">{{ rank }}</span>{% endmacro %}
+{% macro roles(member) %}
+  {{ rank_badge(member.student_rank) }}
+  {% if member.mentor %}<span class="tag mentor">Mentor</span>{% endif %}
+  {% if member.operations %}<span class="tag operations">运维</span>{% endif %}
+{% endmacro %}
+{% macro brand() %}
+  <a class="brand" href="{{ url_for('directory') }}" aria-label="OpenDCAI 组内主页">
+    <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    <span>OpenDCAI<small>Lab Workspace</small></span>
+  </a>
+{% endmacro %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}组内工作台{% endblock %} · OpenDCAI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">
+</head>
+<body>
+  <a class="skip" href="#main">跳到内容</a>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      {{ brand() }}
+      {% if g.account %}
+      <nav class="site-nav" aria-label="主导航">
+        <a href="{{ url_for('directory') }}" {% if request.endpoint in ('directory', 'member_detail') %}aria-current="page"{% endif %}>成员名录</a>
+        {% if g.account.kind == 'student' %}
+        <a href="{{ url_for('edit_profile') }}" {% if request.endpoint == 'edit_profile' %}aria-current="page"{% endif %}>编辑我的资料</a>
+        {% else %}
+        <a href="{{ url_for('admin') }}" {% if request.endpoint in ('admin', 'admin_password') %}aria-current="page"{% endif %}>管理后台</a>
+        {% endif %}
+        {% if not config.STUDENT_PREVIEW and can_review(g.account) %}<a href="{{ url_for('approvals') }}" {% if request.endpoint == 'approvals' %}aria-current="page"{% endif %}>审批中心</a>{% endif %}
+      </nav>
+      <div class="who"><span>{{ '管理员' if g.account.kind == 'admin' else (g.account.name if g.account.pinyin_ready else '学生账号') }}</span>{{ rank_badge('admin' if g.account.kind == 'admin' else g.account.student_rank) }}<form method="post" action="{{ url_for('logout') }}">{{ csrf_field() }}<button class="quiet" type="submit">退出</button></form></div>
+      {% else %}
+      <span class="scope"><span></span> {{ '公开测试' if config.DEMO_MODE else '仅限组内成员' }}</span>
+      {% endif %}
+    </div>
+  </header>
+  <main id="main" class="wrap main {% block main_class %}{% endblock %}">
+    {% if config.DEMO_MODE %}<p class="notice" role="status">HTTP 测试环境 · 仅使用虚构资料和专用测试密码，请勿填写真实姓名、资料或常用密码。</p>{% endif %}
+    {% for message in get_flashed_messages() %}<p class="notice" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="wrap footer"><span>OpenDCAI · 课题组工作台</span><span>{{ '独立测试数据库' if config.DEMO_MODE else '组内资料，请勿未经同意转发' }}</span></footer>
+</body>
+</html>

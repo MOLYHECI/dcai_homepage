@@ -1,0 +1,19 @@
+[Unit]
+Description=OpenDCAI isolated HTTP demo application
+
+[Service]
+Type=exec
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/data/workspace/Mengzimo/http-test
+Environment=PYTHONDONTWRITEBYTECODE=1 OPENDCAI_INSTANCE=/data/workspace/Mengzimo/http-test/instance
+Environment=OPENDCAI_HOSTS=119.45.54.221,127.0.0.1,localhost OPENDCAI_TRUST_PROXY=1
+ExecStart=/data/workspace/Mengzimo/.venv/bin/gunicorn --bind 127.0.0.1:18653 --workers 1 --threads 2 --preload demo:create_app()
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=/data/workspace/Mengzimo/instance
+ReadWritePaths=/data/workspace/Mengzimo/http-test/instance
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0077
+Restart=on-failure

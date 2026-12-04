@@ -1,0 +1,24 @@
+{% from 'base.html' import csrf_field, rank_badge %}
+{% from 'approval_macros.html' import rank_options, mentor_options %}
+<section class="panel admin-section" id="applications" aria-labelledby="applications-title">
+  <h2 id="applications-title">入组审批 · 待审批申请 <span class="tag">{{ applications|length }}</span></h2>
+  <p class="muted">管理员或有权审批的 senior 任一通过即可。intern 的导师是 minor 时，只有其上一级 senior 和管理员可审批。</p>
+  {% if applications %}
+  <div class="table-scroll"><table><caption class="sr-only">待审批的入组申请</caption><thead><tr><th scope="col">申请人</th><th scope="col">学校 / 学院</th><th scope="col">职级与导师</th><th scope="col">操作</th></tr></thead><tbody>
+    {% for application in applications %}
+    <tr>
+      <td>{{ application.name }}<br><span class="muted">{{ application.username }} · {{ application.updated_at|local_date }}</span></td>
+      <td>{{ [application.school, application.department]|select|join(' · ') or '未填写' }}</td>
+      <td>{{ rank_badge(application.student_rank) }}{% if application.assigned_mentor %}<br>{{ mentor_name(application.assigned_mentor) }} · {{ mentor_rank(application.assigned_mentor) }}{% endif %}
+        {% if application.assigned_senior %}<br><span class="muted">指定 senior：{{ mentor_name(application.assigned_senior) }}</span>{% elif not application.routing_valid %}<br><span class="muted">导师或审批链待确认</span>{% endif %}
+      </td>
+      <td><form class="review-actions rank-actions" method="post" action="{{ url_for('review_application', member_id=application.id) }}">{{ csrf_field() }}
+        {% if g.account.kind == 'admin' %}<select name="rank" aria-label="{{ application.name }} 的申请职级">{{ rank_options(application.student_rank) }}</select><select name="mentor_id" aria-label="{{ application.name }} 的导师">{{ mentor_options(mentors, application.mentor_id, application.id) }}</select>{% endif %}
+        <button class="button secondary compact" name="decision" value="approved" type="submit" aria-label="通过 {{ application.name }} 的申请">通过</button>
+        {% if g.account.kind == 'admin' %}<button class="quiet danger" name="decision" value="rejected" type="submit" aria-label="拒绝 {{ application.name }} 的申请">拒绝</button>{% endif %}
+      </form></td>
+    </tr>
+    {% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">暂无你可审批的入组申请。</p>{% endif %}
+</section>

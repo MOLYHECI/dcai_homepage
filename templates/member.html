@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'base.html' import roles %}
+{% set display_name = member.name if member.pinyin_ready else '待补中文名' %}
+{% block title %}{{ display_name }}的资料{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="{{ url_for('directory') }}">成员名录</a><span aria-hidden="true">/</span><span>成员资料</span></div>
+<section class="profile-banner">
+  <div class="avatar large" aria-hidden="true">{{ display_name[:1] }}</div>
+  <div class="profile-name"><div class="eyebrow">MEMBER PROFILE</div><h1>{{ display_name }}</h1><div class="tags">{{ roles(member) }}</div></div>
+  {% if member.id == g.account.id %}<a class="button secondary" href="{{ url_for('edit_profile') }}">编辑资料</a>{% endif %}
+</section>
+<div class="detail-grid">
+  <section class="panel" aria-labelledby="details"><h2 id="details">基本资料</h2><dl class="facts">
+    <div><dt>学校</dt><dd>{{ member.school or '未填写' }}</dd></div>
+    <div><dt>学院</dt><dd>{{ member.department or '未填写' }}</dd></div>
+    <div><dt>实习地点</dt><dd>{{ member.internship or '未填写' }}</dd></div>
+    <div><dt>导师</dt><dd>{% if assigned_mentor %}{{ mentor_name(assigned_mentor) }} · {{ mentor_rank(assigned_mentor) }}{% else %}待管理员补填{% endif %}</dd></div>
+    <div><dt>个人主页</dt><dd>{% if member.homepage %}<a href="{{ member.homepage }}" target="_blank" rel="noopener noreferrer">访问个人主页</a>{% else %}未填写{% endif %}</dd></div>
+    <div><dt>更新日期</dt><dd>{{ member.updated_at|local_date }}</dd></div>
+  </dl></section>
+  <section class="panel" aria-labelledby="publications"><h2 id="publications">论文与发表</h2>
+    {% set papers = member.publications|papers %}
+    {% if papers %}<ul class="papers">{% for title, link in papers %}<li>{% if link %}<a href="{{ link }}" target="_blank" rel="noopener noreferrer">{{ title }}</a>{% else %}{{ title }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">暂未填写发表记录。</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

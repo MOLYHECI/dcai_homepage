@@ -1,0 +1,13 @@
+[Unit]
+Description=OpenDCAI application for the direct HTTPS endpoint
+
+[Service]
+Type=exec
+WorkingDirectory=/data/workspace/Mengzimo
+EnvironmentFile=/data/workspace/Mengzimo/instance/https.env
+Environment=PYTHONDONTWRITEBYTECODE=1 OPENDCAI_HTTPS=1 OPENDCAI_TRUST_PROXY=1
+ExecStart=/data/workspace/Mengzimo/.venv/bin/gunicorn --bind 127.0.0.1:18650 --workers 2 --threads 2 --preload app:create_app()
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=3

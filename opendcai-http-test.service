@@ -1,0 +1,23 @@
+[Unit]
+Description=OpenDCAI public HTTP demo on 8888
+Requires=opendcai-http-test-app.service
+After=opendcai-http-test-app.service
+
+[Service]
+Type=exec
+User=ubuntu
+Group=ubuntu
+Environment=XDG_CONFIG_HOME=/run/opendcai-http-test XDG_DATA_HOME=/run/opendcai-http-test
+ExecStartPre=/usr/bin/caddy validate --adapter caddyfile --config /data/workspace/Mengzimo/http-test/Caddyfile.http-test
+ExecStart=/usr/bin/caddy run --adapter caddyfile --config /data/workspace/Mengzimo/http-test/Caddyfile.http-test
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=/data/workspace/Mengzimo/instance
+RuntimeDirectory=opendcai-http-test
+PrivateTmp=yes
+NoNewPrivileges=yes
+UMask=0077
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

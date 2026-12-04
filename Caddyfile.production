@@ -1,0 +1,12 @@
+{
+	admin off
+	auto_https disable_redirects
+	default_sni {$OPENDCAI_HOSTS}
+}
+
+https://{$OPENDCAI_HOSTS}:{$OPENDCAI_EDGE_PORT:8888} {
+	bind {$OPENDCAI_EDGE_BIND:127.0.0.1}
+	tls {$OPENDCAI_TLS_CERT} {$OPENDCAI_TLS_KEY}
+	header -Server
+	reverse_proxy 127.0.0.1:18650
+}

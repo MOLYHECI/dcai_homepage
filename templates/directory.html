@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% from 'base.html' import roles %}
+{% block title %}成员名录{% endblock %}
+{% block content %}
+<section class="directory-hero" aria-labelledby="directory-title">
+  <div><div class="eyebrow">OPENDCAI / MEMBER DIRECTORY</div><h1 id="directory-title">成员名录</h1><p>查找组内同学，查看他们的主页、论文发表和组内职能。</p></div>
+  <dl class="stats"><div><dt>成员</dt><dd>{{ counts.total }}</dd></div><div><dt>Mentor</dt><dd>{{ counts.mentor }}</dd></div><div><dt>运维</dt><dd>{{ counts.operations }}</dd></div></dl>
+</section>
+<section class="listing" aria-labelledby="listing-title">
+  <div class="section-head"><div><h2 id="listing-title">组内成员</h2><p class="muted">当前显示 {{ members|length }} 名成员</p></div>{% if g.account.kind == 'student' %}<a class="button secondary" href="{{ url_for('edit_profile') }}">编辑我的资料</a>{% endif %}</div>
+  <form class="filters" method="get">
+    <label class="grow">搜索成员<input type="search" name="q" value="{{ query }}" maxlength="120" placeholder="中文姓名、学校、学院或实习地点"></label>
+    <label>组内职能<select name="role"><option value="">全部职能</option><option value="mentor" {% if role == 'mentor' %}selected{% endif %}>Mentor</option><option value="operations" {% if role == 'operations' %}selected{% endif %}>运维</option></select></label>
+    <label>成员等级<select name="rank"><option value="">全部等级</option>{% for option in student_ranks %}<option value="{{ option }}" {% if rank == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label>
+    <button class="button" type="submit">搜索</button>
+    {% if query or role or rank %}<a class="button secondary" href="{{ url_for('directory') }}">清除筛选</a>{% endif %}
+  </form>
+  {% if members %}
+  <div class="member-grid">
+    {% for member in members %}
+    <article class="member-card">
+      <div class="member-head"><div class="avatar" aria-hidden="true">{{ member.name[:1] }}</div><div class="member-name"><h3><a href="{{ url_for('member_detail', member_id=member.id) }}">{{ member.name }}</a></h3><p class="member-affiliation">{{ [member.school, member.department]|select|join(' · ') or '暂未填写院校' }}</p></div></div>
+      <div class="tags">{{ roles(member) }}</div>
+      <div class="card-foot"><span>{{ member.publications|papers|length }} 条发表</span><a href="{{ url_for('member_detail', member_id=member.id) }}" aria-label="查看 {{ member.name }} 的资料">查看资料</a></div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><strong>{{ '没有匹配的成员' if query or role or rank else '成员名录暂为空' }}</strong><p>{{ '试试其他关键词，或清除筛选。' if query or role or rank else '学生的注册申请通过后，就会显示在这里。' }}</p></div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenDCAI private research group workspace
+
+[Service]
+Type=exec
+WorkingDirectory=/data/workspace/Mengzimo
+ExecStart=/data/workspace/Mengzimo/.venv/bin/gunicorn --bind 127.0.0.1:18643 --workers 2 --threads 2 --preload app:create_app()
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
